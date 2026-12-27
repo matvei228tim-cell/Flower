@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>для тебя:</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    background: radial-gradient(120% 90% at 50% 38%, #2c0a1d 0%, #1d0713 48%, #12040c 100%);
+    font-family: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+    height: 100dvh;
+    -webkit-user-select: none; user-select: none;
+    touch-action: none;
+  }
+  #petals { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+  .petal {
+    position: absolute; top: -6vh;
+    background: radial-gradient(circle at 35% 35%, rgba(255,150,185,.85), rgba(214,60,110,.45));
+    border-radius: 62% 38% 55% 45% / 55% 48% 52% 45%;
+    filter: blur(2.5px);
+    animation: fall linear infinite;
+  }
+  @keyframes fall {
+    0%   { transform: translate3d(0, -8vh, 0) rotate(0deg); opacity: 0; }
+    8%   { opacity: .8; }
+    50%  { transform: translate3d(4vw, 50vh, 0) rotate(160deg); }
+    92%  { opacity: .7; }
+    100% { transform: translate3d(-2vw, 112vh, 0) rotate(340deg); opacity: 0; }
+  }
+  #title {
+    position: fixed; top: max(5vh, 28px); left: 0; right: 0;
+    text-align: center; font-size: 17px; letter-spacing: 2px;
+    color: #cdb9c6; text-shadow: 0 0 12px rgba(255,140,180,.25);
+    z-index: 3;
+  }
+  #cursor { animation: blink 1s steps(1) infinite; color: #e8d3de; }
+  @keyframes blink { 50% { opacity: 0; } }
+  #scene { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2; }
+  #code {
+    position: fixed; bottom: max(2vh, 12px); left: 50%; transform: translateX(-50%);
+    width: min(94vw, 560px); height: clamp(170px, 26vh, 260px);
+    background: rgba(15, 6, 12, .93);
+    border: 1px solid rgba(255,255,255,.07);
+    border-radius: 14px;
+    box-shadow: 0 18px 50px rgba(0,0,0,.55);
+    z-index: 4; display: flex; flex-direction: column; overflow: hidden;
+    backdrop-filter: blur(6px);
+  }
+  #code-head {
+    height: 34px; flex: none; display: flex; align-items: center;
+    padding: 0 12px; gap: 7px;
+    border-bottom: 1px solid rgba(255,255,255,.05);
+  }
+  .dot { width: 11px; height: 11px; border-radius: 50%; flex: none; }
+  .dot.r { background: #ff5f57; } .dot.y { background: #febc2e; } .dot.g { background: #28c840; }
+  #code-title { flex: 1; text-align: center; font-size: 12px; color: #9a8794; letter-spacing: .5px; }
+  #code-close { color: #7d6a77; font-size: 14px; width: 18px; text-align: right; }
+  #code-body { flex: 1; overflow: hidden; position: relative; }
+  #code-pre { padding: 6px 0 40px; font-size: 11.5px; line-height: 1.6; }
+  .cl { display: flex; white-space: pre; }
+  .cl.active { background: rgba(255,255,255,.055); }
+  .ln { width: 38px; flex: none; text-align: right; padding-right: 12px; color: #55414e; }
+  .lc { color: #d8c7d2; }
+  .kw { color: #ff7ab2; } .st { color: #c792ea; } .nu { color: #f78c6c; }
+  .fn { color: #82aaff; } .cm { color: #5c4a56; }
+</style>
+</head>
+<body>
+<div id="petals"></div>
+<div id="title"><span id="typed"></span><span id="cursor">|</span></div>
+<canvas id="scene"></canvas>
+<div id="code">
+  <div id="code-head">
+    <span class="dot r"></span><span class="dot y"></span><span class="dot g"></span>
+    <span id="code-title">bloom.py — main()</span>
+    <span id="code-close">✕</span>
+  </div>
+  <div id="code-body"><div id="code-pre"></div></div>
+</div>
+<script>
+"use strict";
+const tg = window.Telegram && window.Telegram.WebApp;
+if (tg) {
+  tg.ready(); tg.expand();
+  try { tg.setHeaderColor("#160610"); tg.setBackgroundColor("#160610"); tg.disableVerticalSwipes(); } catch (e) {}
+}
+
+/* ---------- background petals ---------- */
+const petalsBox = document.getElementById("petals");
+for (let i = 0; i < 10; i++) {
+  const p = document.createElement("div");
+  p.className = "petal";
+  const s = 5 + Math.random() * 9;
+  p.style.width = s + "px";
+  p.style.height = s * 0.82 + "px";
+  p.style.left = Math.random() * 100 + "vw";
+  p.style.animationDuration = 14 + Math.random() * 18 + "s";
+  p.style.animationDelay = -Math.random() * 30 + "s";
+  p.style.opacity = 0.4 + Math.random() * 0.5;
+  petalsBox.appendChild(p);
+}
+
+/* ---------- typing title ---------- */
+const TITLE = "для тебя:";
+const typedEl = document.getElementById("typed");
+let ti = 0;
+(function typeNext() {
+  if (ti <= TITLE.length) {
+    typedEl.textContent = TITLE.slice(0, ti++);
+    setTimeout(typeNext, 110);
+  }
+})();
+
+/* ---------- code window ---------- */
+const CODE = `import math
+import random
+
+WORD = "love"
+LAYERS = [(3, .30), (4, .42), (5, .55), (6, .67), (6, .80)]
+
+def petal(layer, i, u, v, bloom):
+    k = LAYERS[layer][0]
+    length = LAYERS[layer][1] + layer * 0.07
+    phi = 2 * math.pi * i / k + layer * 0.7
+    tilt = mix(0.04, 0.30 + layer * 0.21, ease(bloom))
+    width = length * math.sin(math.pi * u) ** 0.75
+    a = length * math.cos(math.pi * u) ** 0.75
+    return rotate(phi, along(u * length, a), v * width)
+
+def shade(normal, light=(-0.45, -0.70, 0.55)):
+    diffuse = max(0.0, dot(normal, light))
+    rim = (1.0 - abs(normal.z)) ** 2 * 0.35
+    return 0.10 + 0.78 * diffuse + rim
+
+def render(screen, t):
+    bloom = (min(t, 7.0) / 7.0) ** 0.7
+    zbuf = [[math.inf] * screen.cols for _ in range(screen.rows)]
+    for layer, (k, _) in enumerate(LAYERS):
+        for i in range(k):
+            for u, v in grid(16, 13):
+                p, n = petal(layer, i, u, v, bloom), normal(layer, i, u, v)
+                x, y, depth = project(p, yaw=t * 0.45)
+                if depth < zbuf[y][x]:
+                    zbuf[y][x] = depth
+                    ch = WORD[(x + y * 3) % len(WORD)]
+                    screen.put(x, y, ch, pink(shade(n)), u)
+    screen.glow(radius=5, strength=0.55)
+
+def dissolve(screen, t):
+    for p in screen.particles():
+        p.x += p.vx * 60 * dt
+        p.y += math.sin(t * 3 + p.phase) * 18 * dt
+        p.fade(1.7)
+
+def main():
+    screen = Screen(title="для тебя:")
+    while screen.open:
+        t = screen.time % 15
+        render(screen, t) if t < 10.6 else dissolve(screen, t)
+        screen.flip(fps=60)
+
+if __name__ == "__main__":
+    main()`;
+
+function esc(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+function highlight(line) {
+  return esc(line).replace(
+    /(#.*$)|("[^"]*")|\b(import|def|return|for|in|if|else|while|not|and|or|from|as|True|False)\b|\b(\d+\.?\d*)\b|([A-Za-z_]\w*)(?=\()/g,
+    (m, cm, st, kw, nu, fn) => {
+      if (cm) return '<span class="cm">' + cm + "</span>";
+      if (st) return '<span class="st">' + st + "</span>";
+      if (kw) return '<span class="kw">' + kw + "</span>";
+      if (nu) return '<span class="nu">' + nu + "</span>";
+      if (fn) return '<span class="fn">' + fn + "</span>";
+      return m;
+    }
+  );
+}
+const codePre = document.getElementById("code-pre");
+const codeBody = document.getElementById("code-body");
+const codeLines = CODE.split("\n");
+codeLines.forEach((l, i) => {
+  const d = document.createElement("div");
+  d.className = "cl";
+  d.innerHTML = '<span class="ln">' + (i + 1) + '</span><span class="lc">' + (highlight(l) || " ") + "</span>";
+  codePre.appendChild(d);
+});
+const lineEls = Array.from(codePre.children);
+let activeLine = -1, scrollCur = 0;
+
+function updateCode(t) {
+  const idx = Math.min(codeLines.length - 1, Math.floor((t / 15) * codeLines.length * 1.04));
+  if (idx !== activeLine) {
+    if (activeLine >= 0) lineEls[activeLine].classList.remove("active");
+    lineEls[idx].classList.add("active");
+    activeLine = idx;
+  }
+  const el = lineEls[idx];
+  const target = Math.max(0, el.offsetTop - codeBody.clientHeight * 0.62);
+  scrollCur += (target - scrollCur) * 0.12;
+  codeBody.scrollTop = scrollCur;
+}
+
+/* ---------- ASCII rose ---------- */
+const WORD = "love";
+const canvas = document.getElementById("scene");
+const ctx = canvas.getContext("2d");
+const off = document.createElement("canvas");
+const octx = off.getContext("2d");
+let W = 0, H = 0, DPR = 1, S = 1, CX = 0, CY = 0;
+
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 1.75);
+  W = Math.floor(innerWidth * DPR);
+  H = Math.floor(innerHeight * DPR);
+  canvas.width = off.width = W;
+  canvas.height = off.height = H;
+  const m = Math.min(W, H * 0.72);
+  S = m * 1.06;
+  CX = W / 2;
+  CY = H * 0.42;
+}
+resize();
+addEventListener("resize", resize);
+
+const LAYERS = [[3, 0.30], [4, 0.42], [5, 0.55], [6, 0.67], [6, 0.80]];
+const NU = 24, NV = 14, CELL = NU * NV;
+const petals = [];
+LAYERS.forEach(([k, base], li) => {
+  for (let i = 0; i < k; i++) {
+    petals.push({
+      phi: 2 * Math.PI * i / k + li * 0.7,
+      length: base + li * 0.07,
+      tiltOpen: 0.30 + li * 0.21,
+      cupK: 0.70 - li * 0.08,
+      li
+    });
+  }
+});
+const NP = petals.length, N = NP * CELL;
+
+const px = new Float32Array(N), py = new Float32Array(N), pz = new Float32Array(N);
+const uA = new Float32Array(N), vA = new Float32Array(N);
+const rvx = new Float32Array(N), rvz = new Float32Array(N), rph = new Float32Array(N), rfd = new Float32Array(N);
+const chars = new Array(N), edge = new Float32Array(N), gold = new Uint8Array(N);
+const sinPow = new Float32Array(NU);
+
+for (let i = 0; i < NU; i++) {
+  const u = (i + 0.5) / NU;
+  sinPow[i] = Math.pow(Math.sin(Math.PI * u), 0.7);
+}
+for (let p = 0; p < NP; p++) {
+  for (let i = 0; i < NU; i++) {
+    const u = (i + 0.5) / NU;
+    for (let j = 0; j < NV; j++) {
+      const v = (j / (NV - 1)) * 2 - 1;
+      const id = p * CELL + i * NV + j;
+      uA[id] = u; vA[id] = v;
+      chars[id] = WORD[(i + j * 3 + p * 2) % WORD.length];
+      edge[id] = Math.max(0, Math.min(1, Math.max((Math.abs(v) - 0.78) / 0.22, (u - 0.85) / 0.15)));
+      gold[id] = petals[p].li === 0 && u < 0.15 ? 1 : 0;
+      rvx[id] = (Math.random() - 0.62) * 0.55;
+      rvz[id] = 0.25 + Math.random() * 0.55;
+      rph[id] = Math.random() * Math.PI * 2;
+      rfd[id] = 0.55 + Math.random() * 0.9;
+    }
+  }
+}
+
+const L = (() => { const l = [-0.45, -0.70, 0.55], n = Math.hypot(...l); return l.map(v => v / n); })();
+const order = new Array(N);
+const sx = new Float32Array(N), sy = new Float32Array(N), sz = new Float32Array(N);
+const fsz = new Float32Array(N), col = new Array(N), alp = new Float32Array(N);
+const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
+const mix = (a, b, k) => a + (b - a) * k;
+
+function frame(nowMs) {
+  const now = nowMs / 1000;
+  const t = now % 15;
+  const bloom = Math.pow(clamp01((t - 0.35) / 7.2), 0.7);
+  const assemble = clamp01(t / 1.1);
+  const diss = Math.max(0, t - 10.6);
+  const yaw = now * 0.45;
+  const cy = Math.cos(yaw), syn = Math.sin(yaw);
+  const A = -0.42, cA = Math.cos(A), sA = Math.sin(A);
+  const grow = 0.55 + 0.45 * bloom;
+  const widthK = 0.72 * (0.55 + 0.45 * bloom);
+
+  for (let p = 0; p < NP; p++) {
+    const pt = petals[p];
+    const cphi = Math.cos(pt.phi), sphi = Math.sin(pt.phi);
+    const tilt = 0.06 + (pt.tiltOpen - 0.06) * bloom;
+    const len = pt.length, cupK = pt.cupK;
+    const base = p * CELL;
+    for (let i = 0; i < NU; i++) {
+      const u = (i + 0.5) / NU;
+      const th = tilt * (0.35 + 0.65 * u);
+      const s = len * u;
+      const rho = (s * Math.sin(th) + 0.10 * len * u * u * u * bloom) * grow;
+      const z0 = s * Math.cos(th);
+      const w = widthK * len * sinPow[i] * grow;
+      const row = base + i * NV;
+      for (let j = 0; j < NV; j++) {
+        const id = row + j;
+        const v = vA[id];
+        const across = v * w;
+        let X = rho * cphi - across * sphi;
+        let Y = rho * sphi + across * cphi;
+        let Z = (z0 + cupK * v * v * w) * grow - 0.25 * grow;
+        if (assemble < 1) {
+          const k = (1 - assemble) * 0.5;
+          X += Math.sin(rph[id] * 7) * k; Y += Math.cos(rph[id] * 5) * k; Z += Math.sin(rph[id] * 3) * k;
+        }
+        if (diss > 0) {
+          X += rvx[id] * diss * 0.55 + Math.sin(t * 3 + rph[id]) * 0.045 * diss;
+          Z += rvz[id] * diss * 0.5;
+          Y += Math.cos(rph[id]) * diss * 0.18;
+        }
+        px[id] = X; py[id] = Y; pz[id] = Z;
+      }
+    }
+  }
+
+  let count = 0;
+  const baseFs = Math.min(W, H * 0.72) * 0.0165;
+  for (let p = 0; p < NP; p++) {
+    const base = p * CELL;
+    for (let i = 0; i < NU; i++) {
+      const i2 = Math.min(i + 1, NU - 1) * NV, i0 = Math.max(i - 1, 0) * NV;
+      const row = base + i * NV;
+      for (let j = 0; j < NV; j++) {
+        const id = row + j;
+        const j2 = Math.min(j + 1, NV - 1), j0 = Math.max(j - 1, 0);
+        const a = base + i2 + j, b = base + i0 + j, c = row + j2, d = row + j0;
+        const t1x = px[a] - px[b], t1y = py[a] - py[b], t1z = pz[a] - pz[b];
+        const t2x = px[c] - px[d], t2y = py[c] - py[d], t2z = pz[c] - pz[d];
+        let nx = t1y * t2z - t1z * t2y, ny = t1z * t2x - t1x * t2z, nz = t1x * t2y - t1y * t2x;
+        const nl = Math.hypot(nx, ny, nz) || 1;
+        nx /= nl; ny /= nl; nz /= nl;
+
+        const X = px[id], Y = py[id], Z = pz[id];
+        const x1 = X * cy - Y * syn, y1 = X * syn + Y * cy;
+        const y2 = y1 * cA - Z * sA, z2 = y1 * sA + Z * cA;
+        const nx1 = nx * cy - ny * syn, ny1 = nx * syn + ny * cy;
+        const ny2 = ny1 * cA - nz * sA, nz2 = ny1 * sA + nz * cA;
+
+        let alpha = assemble;
+        if (diss > 0) alpha *= Math.max(0, 1 - (diss / 3.9) * rfd[id]);
+        if (alpha <= 0.01) continue;
+
+        const k = 1 / (2.6 - z2 * 0.6);
+        sx[id] = CX + x1 * k * S;
+        sy[id] = CY - y2 * k * S;
+        sz[id] = z2;
+        fsz[id] = Math.max(4 * DPR, baseFs * (k / 0.385));
+        alp[id] = alpha;
+
+        const diff = Math.abs(nx1 * L[0] + ny2 * L[1] + nz2 * L[2]);
+        const rim = Math.pow(1 - Math.abs(nz2), 2) * 0.35;
+        const sh = Math.min(1.3, 0.08 + 0.72 * diff + rim);
+        let r, g, bl;
+        if (sh < 0.6) {
+          const k2 = sh / 0.6;
+          r = mix(105, 200, k2); g = mix(12, 35, k2); bl = mix(40, 80, k2);
+        } else {
+          const k2 = Math.min(1, (sh - 0.6) / 0.7);
+          r = mix(200, 255, k2); g = mix(35, 140, k2); bl = mix(80, 175, k2);
+        }
+        const e = edge[id] * clamp01(sh + 0.25) * 0.8;
+        r = mix(r, 255, e); g = mix(g, 224, e); bl = mix(bl, 238, e);
+        if (gold[id]) { r = 232; g = 193; bl = 90; }
+        col[id] = "rgb(" + (r | 0) + "," + (g | 0) + "," + (bl | 0) + ")";
+        order[count++] = id;
+      }
+    }
+  }
+
+  const ord = order.slice(0, count);
+  ord.sort((a, b) => sz[a] - sz[b]);
+
+  octx.clearRect(0, 0, W, H);
+  octx.textAlign = "center";
+  octx.textBaseline = "middle";
+  let lastFs = -1;
+  for (let n = 0; n < count; n++) {
+    const id = ord[n];
+    const f = Math.round(fsz[id] * 2) / 2;
+    if (f !== lastFs) { octx.font = f + "px Consolas, monospace"; lastFs = f; }
+    octx.globalAlpha = alp[id];
+    octx.fillStyle = col[id];
+    octx.fillText(chars[id], sx[id], sy[id]);
+  }
+  octx.globalAlpha = 1;
+
+  ctx.clearRect(0, 0, W, H);
+  const glowA = 0.55 * assemble * (diss > 0 ? Math.max(0, 1 - diss / 3.5) : 1);
+  if (glowA > 0.01) {
+    const gr = ctx.createRadialGradient(CX, CY, 0, CX, CY, S * 0.42);
+    gr.addColorStop(0, "rgba(190,30,80," + 0.16 * glowA + ")");
+    gr.addColorStop(1, "rgba(190,30,80,0)");
+    ctx.fillStyle = gr;
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = "lighter";
+    ctx.filter = "blur(" + 6 * DPR + "px)";
+    ctx.globalAlpha = 0.7 * glowA;
+    ctx.drawImage(off, 0, 0);
+    ctx.filter = "none";
+    ctx.globalCompositeOperation = "source-over";
+    ctx.globalAlpha = 1;
+  }
+  ctx.drawImage(off, 0, 0);
+
+  updateCode(t);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
